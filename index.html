@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>X</title>
+<style>
+  :root {
+    --bg: #000;
+    --text: #e7e9ea;
+    --sub: #71767b;
+    --border: #2f3336;
+    --blue: #1d9bf0;
+    --pink: #f91880;
+    --green: #00ba7c;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--text); font-family: "TwitterChirp", -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif; }
+  body { max-width: 600px; margin: 0 auto; border-left: 1px solid var(--border); border-right: 1px solid var(--border); min-height: 100vh; padding-bottom: 52px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(0,0,0,0.75); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-row { display: flex; justify-content: center; padding: 12px 0 8px; }
+  .logo-row svg { width: 26px; height: 26px; fill: var(--text); }
+  .tabs { display: flex; }
+  .tab { flex: 1; text-align: center; padding: 14px 0; font-size: 15px; font-weight: 700; color: var(--sub); cursor: pointer; position: relative; transition: background .15s; }
+  .tab:hover { background: rgba(231,233,234,0.06); }
+  .tab.active { color: var(--text); }
+  .tab.active::after {
+    content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 56px; height: 4px; border-radius: 2px; background: var(--blue);
+  }
+
+  .tweet { display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background .15s; animation: fadein .3s ease; }
+  .tweet:hover { background: rgba(255,255,255,0.02); }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .tweet { animation: none; } }
+
+  .avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; color: rgba(255,255,255,0.85); font-weight: 700; user-select: none; }
+  .body { flex: 1; min-width: 0; }
+  .meta { display: flex; align-items: center; gap: 4px; font-size: 15px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  .badge { width: 17px; height: 17px; fill: var(--blue); flex-shrink: 0; }
+  .handle, .dot, .time { color: var(--sub); font-weight: 400; flex-shrink: 0; }
+  .handle { overflow: hidden; text-overflow: ellipsis; }
+  .promo { color: var(--sub); font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .text { margin-top: 2px; font-size: 15px; line-height: 1.45; word-break: break-all; white-space: pre-wrap; }
+  .text .tag { color: var(--blue); }
+  .media { margin-top: 10px; border-radius: 16px; border: 1px solid var(--border); width: 100%; display: block; }
+
+  .actions { display: flex; justify-content: space-between; margin-top: 10px; max-width: 425px; color: var(--sub); font-size: 13px; }
+  .act { display: flex; align-items: center; gap: 4px; cursor: pointer; transition: color .15s; }
+  .act svg { width: 18px; height: 18px; fill: currentColor; }
+  .act.reply:hover { color: var(--blue); }
+  .act.rt:hover { color: var(--green); }
+  .act.like:hover { color: var(--pink); }
+  .act.rt.on { color: var(--green); }
+  .act.like.on { color: var(--pink); }
+
+  nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 600px; height: 52px;
+    background: rgba(0,0,0,0.9); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: center;
+  }
+  nav svg { width: 25px; height: 25px; fill: var(--text); cursor: pointer; }
+
+  .loader { text-align: center; padding: 24px; color: var(--sub); font-size: 14px; }
+  .spinner { width: 26px; height: 26px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; margin: 0 auto; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-row">
+    <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-tab="0">おすすめ</div>
+    <div class="tab" data-tab="1">フォロー中</div>
+  </div>
+</header>
+
+<main id="feed"></main>
+<div class="loader"><div class="spinner"></div></div>
+
+<nav>
+  <svg viewBox="0 0 24 24"><path d="M12 1.696L.622 8.807l1.06 1.696L3 9.679V19.5C3 20.881 4.119 22 5.5 22h13c1.381 0 2.5-1.119 2.5-2.5V9.679l1.318.824 1.06-1.696L12 1.696zM12 16.5c-1.933 0-3.5-1.567-3.5-3.5s1.567-3.5 3.5-3.5 3.5 1.567 3.5 3.5-1.567 3.5-3.5 3.5z"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M10.25 3.75c-3.59 0-6.5 2.91-6.5 6.5s2.91 6.5 6.5 6.5c1.795 0 3.419-.726 4.596-1.904 1.178-1.177 1.904-2.801 1.904-4.596 0-3.59-2.91-6.5-6.5-6.5zm-8.5 6.5c0-4.694 3.806-8.5 8.5-8.5s8.5 3.806 8.5 8.5c0 1.986-.682 3.815-1.824 5.262l4.781 4.781-1.414 1.414-4.781-4.781c-1.447 1.142-3.276 1.824-5.262 1.824-4.694 0-8.5-3.806-8.5-8.5z"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M19.993 9.042C19.48 5.017 16.054 2 11.996 2s-7.49 3.021-7.999 7.051L2.866 18H7.1c.463 2.282 2.481 4 4.9 4s4.437-1.718 4.9-4h4.236l-1.143-8.958zM12 20c-1.306 0-2.417-.835-2.829-2h5.658c-.412 1.165-1.523 2-2.829 2z"/></svg>
+  <svg viewBox="0 0 24 24"><path d="M1.998 5.5c0-1.381 1.119-2.5 2.5-2.5h15c1.381 0 2.5 1.119 2.5 2.5v13c0 1.381-1.119 2.5-2.5 2.5h-15c-1.381 0-2.5-1.119-2.5-2.5v-13zm2.5-.5c-.276 0-.5.224-.5.5v2.764l8 3.638 8-3.638V5.5c0-.276-.224-.5-.5-.5h-15zm15.5 5.463l-8 3.636-8-3.636V18.5c0 .276.224.5.5.5h15c.276 0 .5-.224.5-.5v-8.037z"/></svg>
+</nav>
+
+<script>
+(() => {
+  const HIRA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょっ";
+  const KATA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポャュョッー";
+  const KANJI = "空虚無為徒労泡沫塵芥模様断片余白間隙反響残像輪郭気配平坦均質透明希薄曖昧漂流循環反復停滞霧靄砂粒水泡蒸発拡散消失沈黙静寂惰性慣性緩慢遅延保留未定不明某誰彼此其縦横斜点線面層";
+  const ALNUM = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const EMOJI = ["","","","","","🫥","🌫️","💭","🫧","〰️","◽","▫️","🔘","⬜","🌀"];
+  const PUNC = ["。","、","…","！","？","ｗ","。。","（）","「」"];
+
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const chars = (pool, n) => Array.from({length: n}, () => pool[rnd(pool.length)]).join("");
+
+  function word() {
+    const r = Math.random();
+    if (r < 0.45) return chars(HIRA, 2 + rnd(5));
+    if (r < 0.75) return chars(KATA, 2 + rnd(5));
+    if (r < 0.92) return chars(KANJI, 1 + rnd(3));
+    return chars(ALNUM, 3 + rnd(5));
+  }
+
+  function sentence() {
+    let s = "";
+    const n = 2 + rnd(6);
+    for (let i = 0; i < n; i++) s += word();
+    return s + pick(PUNC);
+  }
+
+  function tweetText() {
+    let t = "";
+    const n = 1 + rnd(3);
+    for (let i = 0; i < n; i++) {
+      t += sentence();
+      if (Math.random() < 0.25) t += pick(EMOJI);
+      if (i < n - 1 && Math.random() < 0.3) t += "\n";
+    }
+    let tags = "";
+    if (Math.random() < 0.3) {
+      tags = "\n" + Array.from({length: 1 + rnd(2)}, () =>
+        `<span class="tag">#${word()}</span>`).join(" ");
+    }
+    return escapeHtml(t) + tags;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function name() {
+    let n = chars(Math.random() < 0.5 ? KATA : HIRA, 2 + rnd(4));
+    if (Math.random() < 0.3) n += chars(KANJI, 1 + rnd(2));
+    if (Math.random() < 0.35) n += pick(EMOJI);
+    return n;
+  }
+
+  function handle() { return "@" + chars(ALNUM, 5 + rnd(8)); }
+
+  function timeLabel() {
+    const r = Math.random();
+    if (r < 0.3) return (1 + rnd(59)) + "秒";
+    if (r < 0.65) return (1 + rnd(59)) + "分";
+    if (r < 0.9) return (1 + rnd(23)) + "時間";
+    return (rnd(12) + 1) + "月" + (rnd(28) + 1) + "日";
+  }
+
+  function fmt(n) {
+    if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, "") + "万";
+    if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "千";
+    return String(n);
+  }
+
+  function avatarStyle() {
+    const h = rnd(360);
+    return `background: linear-gradient(135deg, hsl(${h},45%,40%), hsl(${(h + 60) % 360},40%,25%))`;
+  }
+
+  // 無意味な画像（キャンバスに無作為な図形）
+  function makeImage() {
+    const c = document.createElement("canvas");
+    c.width = 560; c.height = 315;
+    c.className = "media";
+    const x = c.getContext("2d");
+    const h = rnd(360);
+    x.fillStyle = `hsl(${h}, 15%, ${10 + rnd(15)}%)`;
+    x.fillRect(0, 0, 560, 315);
+    const n = 4 + rnd(10);
+    for (let i = 0; i < n; i++) {
+      x.fillStyle = `hsla(${(h + rnd(120)) % 360}, ${20 + rnd(40)}%, ${25 + rnd(45)}%, ${0.25 + Math.random() * 0.5})`;
+      if (Math.random() < 0.5) {
+        x.beginPath();
+        x.arc(rnd(560), rnd(315), 15 + rnd(90), 0, 7);
+        x.fill();
+      } else {
+        x.fillRect(rnd(500), rnd(280), 20 + rnd(180), 20 + rnd(120));
+      }
+    }
+    // ノイズ
+    for (let i = 0; i < 400; i++) {
+      x.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`;
+      x.fillRect(rnd(560), rnd(315), 2, 2);
+    }
+    return c;
+  }
+
+  const ICONS = {
+    reply: '<svg viewBox="0 0 24 24"><path d="M1.751 10c0-4.42 3.584-8 8.005-8h4.366c4.49 0 8.129 3.64 8.129 8.13 0 2.96-1.607 5.68-4.196 7.11l-8.054 4.46v-3.69h-.067c-4.49.1-8.183-3.51-8.183-8.01zM9.756 4c-3.309 0-5.005 2.69-5.005 6 0 3.37 2.77 6.08 6.138 6.01l.351-.01h1.761v2.3l5.087-2.81c1.951-1.08 3.163-3.13 3.163-5.36 0-3.39-2.744-6.13-6.129-6.13H9.756z"/></svg>',
+    rt: '<svg viewBox="0 0 24 24"><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"/></svg>',
+    like: '<svg viewBox="0 0 24 24"><path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91zm4.187 7.69c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"/></svg>',
+    view: '<svg viewBox="0 0 24 24"><path d="M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z"/></svg>'
+  };
+
+  function makeTweet() {
+    const el = document.createElement("article");
+    el.className = "tweet";
+    const verified = Math.random() < 0.3;
+    const promo = Math.random() < 0.08;
+    const likeN = rnd(30000), rtN = rnd(8000), replyN = rnd(2000), viewN = 1000 + rnd(3000000);
+
+    el.innerHTML = `
+      <div class="avatar" style="${avatarStyle()}">${chars(KATA, 1)}</div>
+      <div class="body">
+        <div class="meta">
+          <span class="name">${name()}</span>
+          ${verified ? `<svg class="badge" viewBox="0 0 24 24"><path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/></svg>` : ""}
+          <span class="handle">${handle()}</span><span class="dot">·</span><span class="time">${timeLabel()}</span>
+        </div>
+        ${promo ? '<div class="promo">プロモーション</div>' : ""}
+        <div class="text">${tweetText()}</div>
+        <div class="actions">
+          <div class="act reply">${ICONS.reply}<span>${fmt(replyN)}</span></div>
+          <div class="act rt">${ICONS.rt}<span>${fmt(rtN)}</span></div>
+          <div class="act like">${ICONS.like}<span>${fmt(likeN)}</span></div>
+          <div class="act view">${ICONS.view}<span>${fmt(viewN)}</span></div>
+        </div>
+      </div>`;
+
+    if (Math.random() < 0.35) {
+      el.querySelector(".text").after(makeImage());
+    }
+
+    // いいね・RTは押せる。押しても何も起きない（数字が1増えるだけ）
+    for (const cls of ["rt", "like"]) {
+      const btn = el.querySelector(".act." + cls);
+      let base = cls === "rt" ? rtN : likeN;
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        btn.classList.toggle("on");
+        base += btn.classList.contains("on") ? 1 : -1;
+        btn.querySelector("span").textContent = fmt(base);
+      });
+    }
+    return el;
+  }
+
+  const feed = document.getElementById("feed");
+  function addBatch(n = 8) {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < n; i++) frag.appendChild(makeTweet());
+    feed.appendChild(frag);
+    // 溜まりすぎたら古いのを消す（無限に軽い）
+    while (feed.children.length > 120) feed.removeChild(feed.firstChild);
+  }
+
+  addBatch(12);
+
+  const loader = document.querySelector(".loader");
+  new IntersectionObserver(entries => {
+    if (entries[0].isIntersecting) {
+      // 本物っぽい読み込みの間
+      setTimeout(() => addBatch(), 300 + rnd(500));
+    }
+  }, { rootMargin: "600px" }).observe(loader);
+
+  // タブ切り替え：どちらを選んでも同じ無意味さ
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      feed.innerHTML = "";
+      window.scrollTo(0, 0);
+      addBatch(12);
+    });
+  });
+})();
+</script>
+</body>
+</html>
